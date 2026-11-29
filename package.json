@@ -1,10 +1,10 @@
 {
   "name": "@agilisdating/ads",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "The official Node.js and TypeScript library for the Agilis Advertising API",
   "license": "MIT",
   "author": "Agilis Dating Ltd <help@agilis.dating>",
-  "homepage": "https://github.com/agilisdating/agilis-ads-node#readme",
+  "homepage": "https://www.agilis.dating/business/developers/sdks",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agilisdating/agilis-ads-node.git"

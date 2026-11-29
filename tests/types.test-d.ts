@@ -1,9 +1,12 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type {
   Agilis,
+  AudienceGroup,
   CreateOfferParams,
   Event,
+  GetOfferResponse,
   Offer,
+  OfferAnalytics,
   WebhookEvent,
   WebhookEventOf,
   WebhookEventType,
@@ -43,5 +46,17 @@ describe('types', () => {
     expectTypeOf<Result['lastResponse']['status']>().toEqualTypeOf<number>();
     type Mode = Agilis['mode'];
     expectTypeOf<Mode>().toEqualTypeOf<'test' | 'live'>();
+  });
+
+  it('types offers.get and the Offer analytics breakdowns', () => {
+    type One = Awaited<ReturnType<Agilis['offers']['get']>>;
+    expectTypeOf<One['offer_status']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<GetOfferResponse['offer_id']>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<OfferAnalytics['time_zone']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<NonNullable<OfferAnalytics['by_day']>[number]['date']>().toEqualTypeOf<
+      string | undefined
+    >();
+    expectTypeOf<AudienceGroup['count']>().toEqualTypeOf<number | null | undefined>();
+    expectTypeOf<AudienceGroup['hidden']>().toEqualTypeOf<boolean | undefined>();
   });
 });

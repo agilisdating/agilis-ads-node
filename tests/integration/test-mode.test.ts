@@ -2,7 +2,7 @@
 // Needs AGILIS_TEST_API_KEY; skipped without it. Refuses a Live key.
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { Agilis, InvalidRequestError, PermissionError } from '../../src/index.js';
+import { Agilis, InvalidRequestError, NotFoundError, PermissionError } from '../../src/index.js';
 
 const apiKey = process.env.AGILIS_TEST_API_KEY ?? '';
 const baseURL = process.env.AGILIS_BASE_URL || undefined;
@@ -49,6 +49,43 @@ describe.skipIf(apiKey === '')('Test mode', () => {
     expect(Array.isArray(offers.data)).toBe(true);
     const events = await client.events.list({ limit: 5 });
     expect(Array.isArray(events.data)).toBe(true);
+  });
+
+  // The same calls as the README's quick start.
+  it('runs the README quick start', async () => {
+    const { categories = [] } = await client.categories.list();
+    expect(categories.length).toBeGreaterThan(0);
+    const estimate = await client.offers.estimatePrice({
+      start_datetime: future(7),
+      end_datetime: future(9),
+      location: [51.5074, -0.1278],
+      radius: 10,
+    });
+    expect(typeof estimate.estimated_cost).not.toBe('undefined');
+  });
+
+  it('reads one Offer and its analytics, when the key has an Offer', async (ctx) => {
+    const offers = await client.offers.list({ limit: 1 });
+    const first = offers.data?.[0];
+    if (first?.offer_id === undefined) {
+      ctx.skip(); // this Test key has no Offers yet
+      return;
+    }
+    const offer = await client.offers.get(first.offer_id);
+    expect(offer.offer_id).toBe(first.offer_id);
+    expect(typeof offer.offer_status).toBe('string');
+
+    const analytics = await client.offers.analytics(first.offer_id, { interval: '7d' });
+    expect(typeof analytics.time_zone).toBe('string');
+    expect(Array.isArray(analytics.by_day)).toBe(true);
+    expect(analytics.demographics?.views?.groups).toHaveLength(18);
+    for (const group of analytics.demographics?.views?.groups ?? []) {
+      if (group.hidden) expect(group.count).toBeNull();
+    }
+  });
+
+  it('gives NotFoundError for an Offer the key cannot read', async () => {
+    await expect(client.offers.get(2_000_000_000)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('estimates an Offer price', async () => {

@@ -112,6 +112,17 @@ export class Offers extends Resource {
     return autoPage((p) => this.list(p, options), params);
   }
 
+  /**
+   * GET /offers/{offer_id}: one Offer, in the API key's mode, with the same fields as an item of
+   * `list`. An Offer of another account or of the other mode gives a `NotFoundError`.
+   */
+  get(
+    offerId: number | string,
+    options?: RequestOptions,
+  ): Promise<WithResponse<T.GetOfferResponse>> {
+    return this.core.request({ method: 'GET', path: `/offers/${id(offerId)}`, options });
+  }
+
   /** POST /offers/{offer_id}/pause */
   pause(
     offerId: number | string,
@@ -128,7 +139,11 @@ export class Offers extends Resource {
     return this.core.request({ method: 'POST', path: `/offers/${id(offerId)}/resume`, options });
   }
 
-  /** GET /offers/{offer_id}/analytics */
+  /**
+   * GET /offers/{offer_id}/analytics: views and clicks in total, for each day (`by_day`, in
+   * `time_zone`) and by age group and gender (`demographics`, where a hidden group's `count` is
+   * `null`).
+   */
   analytics(
     offerId: number | string,
     params: T.GetOfferAnalyticsParams,
