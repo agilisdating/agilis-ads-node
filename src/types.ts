@@ -55,11 +55,23 @@ export type CreateOfferResponse = Ok<'createOffer'>;
 export type ListOffersParams = WithOptionalEnvironment<Query<'listOffers'>>;
 export type ListOffersResponse = Ok<'listOffers'>;
 export type Offer = Item<ListOffersResponse['data']>;
+/** One Offer, from `offers.get`: the same fields as an item of `offers.list`. */
+export type GetOfferResponse = Ok<'getOffer'>;
 
 export type PauseOfferResponse = Ok<'pauseOffer'>;
 export type ResumeOfferResponse = Ok<'resumeOffer'>;
 export type GetOfferAnalyticsParams = Query<'getOfferAnalytics'>;
 export type OfferAnalytics = Ok<'getOfferAnalytics'>;
+/** One day of `OfferAnalytics.by_day`, in the analytics' `time_zone`. */
+export type OfferAnalyticsDay = Item<NonNullable<OfferAnalytics['by_day']>>;
+/** `OfferAnalytics.demographics`: views and clicks by age group and gender. */
+export type OfferDemographics = NonNullable<OfferAnalytics['demographics']>;
+/** The split of views, or of clicks, by age group and gender. */
+export type AudienceSplit = NonNullable<OfferDemographics['views']>;
+/** One age group and gender. `count` is `null` when the group is hidden to protect members. */
+export type AudienceGroup = Item<AudienceSplit['groups']>;
+/** One gender's total over the groups shown. */
+export type AudienceGenderTotal = Item<AudienceSplit['by_gender']>;
 export type DeleteOfferResponse = Ok<'deleteOffer'>;
 
 // Event reference data
@@ -75,7 +87,7 @@ type CropFields = 'crop[x]' | 'crop[y]' | 'crop[w]';
 
 /** The fields of `events.publish`, all optional: a preview is checked exactly as a publish would be. */
 export type PreviewEventParams = Simplify<
-  Omit<WithOptionalEnvironment<FormBody<'previewEvent'>>, 'image' | CropFields> &
+  Partial<Omit<WithOptionalEnvironment<FormBody<'previewEvent'>>, 'image' | CropFields>> &
     Partial<Omit<PublishEventParams, 'image' | 'crop' | 'environment'>> & {
       image?: Uploadable;
       crop?: Crop;

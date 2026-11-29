@@ -96,6 +96,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/offers/{offer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * View an Offer
+         * @description Returns one offer, with the same fields as an item of `GET /offers`, in your API key's mode. An Org Admin's key can read any offer in the organisation; other keys read their own offers. Read only: offers cannot be edited.
+         */
+        get: operations["getOffer"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Offer
+         * @description Deletes an offer belonging to the authenticated account, in your API key's mode (an offer of the other mode is not found).
+         *
+         *     **Awaiting Payment:** the offer's Stripe payment page is closed first, so it can no longer be paid. If Stripe reports that the payment has just been completed, or the page cannot be closed, nothing is deleted (`E6`, `E7` below).
+         *
+         *     **Paid offers** (Active, Scheduled or Paused): the offer's Unused Time is credited to your balance in the offer's own mode. Unused Time is the part of the scheduled period in which the offer did not run: the time from the deletion to the scheduled end, plus any time it spent paused. An offer deleted before it starts is credited in full. The credit is net of VAT and goes to your balance, never back to a card.
+         */
+        delete: operations["deleteOffer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/offers/{offer_id}/pause": {
         parameters: {
             query?: never;
@@ -145,36 +173,12 @@ export interface paths {
         };
         /**
          * View Offer Analytics
-         * @description Returns view and click metrics for a specific offer over the requested time interval. The offer must belong to the account that owns the API key and be in the key's mode.
+         * @description Returns view and click metrics for a specific offer over the requested time interval: the totals, the same figures for each day, and who responded by age group and gender. The offer must belong to the account that owns the API key and be in the key's mode. These are the figures the Ad Portal's Analytics page shows. Agilis does not know whether a click led to a sale, a booking or a visit.
          */
         get: operations["getOfferAnalytics"];
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/offers/{offer_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Offer
-         * @description Deletes an offer belonging to the authenticated account, in your API key's mode (an offer of the other mode is not found).
-         *
-         *     **Awaiting Payment:** the offer's Stripe payment page is closed first, so it can no longer be paid. If Stripe reports that the payment has just been completed, or the page cannot be closed, nothing is deleted (`E6`, `E7` below).
-         *
-         *     **Paid offers** (Active, Scheduled or Paused): the offer's Unused Time is credited to your balance in the offer's own mode. Unused Time is the part of the scheduled period in which the offer did not run: the time from the deletion to the scheduled end, plus any time it spent paused. An offer deleted before it starts is credited in full. The credit is net of VAT and goes to your balance, never back to a card.
-         */
-        delete: operations["deleteOffer"];
         options?: never;
         head?: never;
         patch?: never;
@@ -229,7 +233,7 @@ export interface paths {
         };
         /**
          * Event Config
-         * @description What publishing costs your organisation, your balance, whether LIVE publishing is open, the accepted currencies and the image limits. Useful before a publish, or to show the fee in your own system. `listing_fee` is £10 converted at the day's European Central Bank reference rate into your organisation's billing currency (`currency`); `exchange_rate_per_gbp` is the rate used and `exchange_rate_date` its date (`1` and `null` for GBP). All three are `null` when your billing currency cannot be billed right now (see `E6` on Publish Event). `environment` is your API key's mode (`TEST` or `LIVE`), and `balance` and `organisation_balance` are the balances for that mode: **TEST and LIVE balances are separate**, so a TEST key never shows the LIVE balance.
+         * @description What publishing costs, your own balance (the API key owner's, which pays for what you publish) and the Organisation total, whether LIVE publishing is open, the accepted currencies and the image limits. Useful before a publish, or to show the fee in your own system. `listing_fee` is £10 converted at the day's European Central Bank reference rate into your organisation's billing currency (`currency`); `exchange_rate_per_gbp` is the rate used and `exchange_rate_date` its date (`1` and `null` for GBP). All three are `null` when your billing currency cannot be billed right now (see `E6` on Publish Event). `environment` is your API key's mode (`TEST` or `LIVE`), and `balance` and `organisation_balance` are the balances for that mode: **TEST and LIVE balances are separate**, so a TEST key never shows the LIVE balance.
          */
         get: operations["getEventConfig"];
         put?: never;
@@ -911,7 +915,7 @@ export interface webhooks {
         put?: never;
         /**
          * balance.low
-         * @description Your organisation balance fell below the low balance alert amount an Org Admin set in Settings. Sent once until the balance is back at or above that amount.
+         * @description Your Organisation balance (everyone's balances added together) fell below the low balance alert amount an Org Admin set in Settings. Sent once until the balance is back at or above that amount.
          *
          *     Sent as an HTTPS POST to each of your endpoints that listens for `balance.low` (or `*`). Verify the `Agilis-Signature` header before trusting the body, and answer with any 2xx within 10 seconds. Ignore an `id` you have already handled: retries and resends repeat it.
          */
@@ -969,9 +973,199 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
+        /** @description An Offer: a time-limited deal shown to Agilis members near the business, in the mode of the API key that reads it. */
+        Offer: {
+            /** @description The offer's id. */
+            offer_id?: number;
+            /** @description As created. */
+            title?: string;
+            /** @description As created. */
+            category?: string;
+            /** @description As created. */
+            description?: string;
+            /** @description As created. */
+            terms_and_conditions?: string;
+            /** @description The business name members see; `null` when your trading name is shown. */
+            advertised_name?: unknown;
+            /** @description The notification members who opted in get when the offer starts. `null` on offers created before these fields existed: those offers are never sent as a notification. */
+            push_notification_title?: string;
+            /** @description The notification members who opted in get when the offer starts. `null` on offers created before these fields existed: those offers are never sent as a notification. */
+            push_notification_message?: string;
+            /** @description The button's text: `claim_offer`, `visit_website`, `install_app`, `book_now`, `get_directions` or `custom`. `claim_offer` on offers created before the button text could be chosen. */
+            button_preset?: string;
+            /** @description Your own button text when `button_preset` is `custom`; otherwise `null`. */
+            button_text?: unknown;
+            /** @description As created. */
+            url?: string;
+            /** @description Signed URL of the image. It expires, so do not store it. */
+            image?: string;
+            /** @description Where the offer is shown. */
+            latitude?: number;
+            /** @description Where the offer is shown. */
+            longitude?: number;
+            /** @description Where the offer is shown. */
+            radius?: number;
+            /** @description For example `["Male","Female"]`; empty when the offer targets every gender. */
+            gender?: string[];
+            /** @description `{interest_id, interest_name}` objects; empty when no interest targeting was applied. */
+            interests?: components["schemas"]["Interest"][];
+            /** @description ISO 8601, UTC. */
+            start_datetime?: string;
+            /** @description ISO 8601, UTC. */
+            expiry_datetime?: string;
+            /** @description ISO 8601, UTC. */
+            creation_datetime?: string;
+            /** @description Awaiting Payment, Active, Scheduled, Paused or Ended. */
+            offer_status?: string;
+            /** @description `enabled` or `disabled`: whether an Admin has disabled the offer. */
+            status?: string;
+        };
+        /** @description An Event listing shown in the Events tab of the Agilis apps, in the mode of the API key that reads it. */
+        Event: {
+            event_id?: number;
+            title?: string;
+            description?: string;
+            category?: components["schemas"]["Category"];
+            venue_name?: string;
+            address?: string;
+            city?: string;
+            country_code?: string;
+            latitude?: number;
+            longitude?: number;
+            starts_at?: string;
+            ends_at?: string;
+            url?: string;
+            /** @description Can be null. */
+            advertised_name?: unknown;
+            price_min?: number;
+            price_max?: number;
+            currency?: string;
+            image?: string;
+            image_large?: string;
+            image_thumb?: string;
+            event_status?: string;
+            attendees?: string;
+            owner?: Record<string, never>;
+            environment?: string;
+            reschedule_count?: number;
+            /** @description Can be null. */
+            cloned_from_event_id?: unknown;
+            creation_datetime?: string;
+            /** @description Can be null. */
+            last_edited_at?: unknown;
+        };
+        /** @description An Offer category, or an Event category. */
+        Category: {
+            /** @description Unique ID of the category. Example: `1` */
+            category_id?: number;
+            /** @description Name of the category. Example: `"Retail"` */
+            category_name?: string;
+        };
+        /** @description An interest that an Offer can target. */
+        Interest: {
+            /** @description Unique ID of the interest. Example: `3` */
+            interest_id?: number;
+            /** @description Name of the interest. Example: `"Cooking"` */
+            interest_name?: string;
+        };
+        /** @description The results of one Offer over a period: views and clicks in total, for each day, and by age group and gender, with groups of fewer than 5 hidden to protect members. */
+        OfferAnalytics: {
+            offer_id?: number;
+            /** @enum {string} */
+            interval?: "24h" | "7d" | "30d" | "60d" | "90d" | "all";
+            /** @description When the offer starts. */
+            start_datetime?: string | null;
+            /** @description When the offer ends. */
+            end_datetime?: string | null;
+            /** @description Awaiting Payment, Active, Paused or Ended. */
+            status?: string;
+            /** @description Views and clicks in the period. A view is a time a member opened your offer; a click is a time a member selected its button, whatever its wording. A member who does either twice counts twice. */
+            metrics?: {
+                views?: number;
+                clicks?: number;
+            };
+            /** @description The time zone the days in `by_day` are in: the time zone of the account that owns the API key, as set in the Ad Portal (`"Europe/London"` when none is set). Days follow the local clock, including when the clocks change. */
+            time_zone?: string;
+            /** @description One entry per calendar day in `time_zone` that the period touches, oldest first, ending today, with days that had no views or clicks included as `0`. The first day holds only the part of it inside the period, and today only the part so far, so the entries always add up to `metrics`. Because the period runs back from now, `7d` usually has 8 entries. For `all`, the days run from the offer's start day to today, or to its end day if it has ended. */
+            by_day?: {
+                /**
+                 * Format: date
+                 * @description The day, `YYYY-MM-DD`, in `time_zone`.
+                 */
+                date?: string;
+                /** @description Views and clicks on that day. */
+                views?: number;
+                /** @description Views and clicks on that day. */
+                clicks?: number;
+            }[];
+            /** @description Views and clicks in the period by age group and gender, the split the Ad Portal shows. **To protect members, a group with fewer than 5 views (or clicks) is hidden**, exactly as in the Ad Portal and its exports. */
+            demographics?: {
+                /** @description The smallest group that is shown: `5` views (or clicks). A group of 1 to 4 is hidden; a group of 0 is shown as 0. */
+                min_group_size?: number;
+                views?: {
+                    /** @description The total over the groups shown. It is usually lower than `metrics`: members whose age or gender isn't known, and hidden groups, are counted in `metrics` and `by_day` but in no group. */
+                    total?: number;
+                    /** @description `true` when at least one group is hidden. */
+                    has_hidden_groups?: boolean;
+                    /** @description Each gender's total over the groups shown, as `{gender, count}`. Hidden groups are left out, so they can't be worked out by subtraction. */
+                    by_gender?: {
+                        /** @enum {string} */
+                        gender?: "Female" | "Male" | "Non-binary";
+                        count?: number;
+                    }[];
+                    /** @description Every age group and gender, always 18 entries in the same order: age groups `18-24`, `25-34`, `35-44`, `45-54`, `55-64` and `65+`, each with `Female`, `Male` and `Non-binary`. */
+                    groups?: {
+                        /** @enum {string} */
+                        age_group?: "18-24" | "25-34" | "35-44" | "45-54" | "55-64" | "65+";
+                        /** @enum {string} */
+                        gender?: "Female" | "Male" | "Non-binary";
+                        /** @description Views (or clicks) from members in this group. `null` when the group is hidden: the number is never sent. */
+                        count?: number | null;
+                        /** @description `true` when the group had 1 to 4 views (or clicks) and is hidden. */
+                        hidden?: boolean;
+                    }[];
+                };
+                clicks?: {
+                    /** @description The total over the groups shown. It is usually lower than `metrics`: members whose age or gender isn't known, and hidden groups, are counted in `metrics` and `by_day` but in no group. */
+                    total?: number;
+                    /** @description `true` when at least one group is hidden. */
+                    has_hidden_groups?: boolean;
+                    /** @description Each gender's total over the groups shown, as `{gender, count}`. Hidden groups are left out, so they can't be worked out by subtraction. */
+                    by_gender?: {
+                        /** @enum {string} */
+                        gender?: "Female" | "Male" | "Non-binary";
+                        count?: number;
+                    }[];
+                    /** @description Every age group and gender, always 18 entries in the same order: age groups `18-24`, `25-34`, `35-44`, `45-54`, `55-64` and `65+`, each with `Female`, `Male` and `Non-binary`. */
+                    groups?: {
+                        /** @enum {string} */
+                        age_group?: "18-24" | "25-34" | "35-44" | "45-54" | "55-64" | "65+";
+                        /** @enum {string} */
+                        gender?: "Female" | "Male" | "Non-binary";
+                        /** @description Views (or clicks) from members in this group. `null` when the group is hidden: the number is never sent. */
+                        count?: number | null;
+                        /** @description `true` when the group had 1 to 4 views (or clicks) and is hidden. */
+                        hidden?: boolean;
+                    }[];
+                };
+            };
+        };
+        /** @description Where a list response is in the whole list: the page size, how many items this page has, and the cursor for the next page. */
+        Page: {
+            /** @description The page size asked for (default 20, at most 100). */
+            limit?: number;
+            /** @description How many items this page has. */
+            count?: number;
+            /** @description Whether there is another page. */
+            has_more?: boolean;
+            /** @description Pass as `cursor` to get the next page; null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description The body of an error response: a return code, scoped to the endpoint, and a message. */
         ReturnCode: {
-            /** @description S1/S2 on success, E1–E9 on error. Meaning depends on the endpoint. */
+            /** @description S1/S2 on success, E1–E16 on error. The meaning depends on the endpoint: see its x-return-codes. */
             return_code?: string | null;
+            /** @description What went wrong, in English. */
             message?: string;
         };
     };
@@ -1013,12 +1207,7 @@ export interface operations {
                      *     }
                      */
                     "application/json": {
-                        categories?: {
-                            /** @description Unique ID of the category. Example: `1` */
-                            category_id?: number;
-                            /** @description Name of the category. Example: `"Retail"` */
-                            category_name?: string;
-                        }[];
+                        categories?: components["schemas"]["Category"][];
                     };
                 };
             };
@@ -1081,12 +1270,7 @@ export interface operations {
                      *     }
                      */
                     "application/json": {
-                        interests?: {
-                            /** @description Unique ID of the interest. Example: `3` */
-                            interest_id?: number;
-                            /** @description Name of the interest. Example: `"Cooking"` */
-                            interest_name?: string;
-                        }[];
+                        interests?: components["schemas"]["Interest"][];
                     };
                 };
             };
@@ -1336,62 +1520,8 @@ export interface operations {
                      *     }
                      */
                     "application/json": {
-                        data?: {
-                            /** @description The offer's id. */
-                            offer_id?: number;
-                            /** @description As created. */
-                            title?: string;
-                            /** @description As created. */
-                            category?: string;
-                            /** @description As created. */
-                            description?: string;
-                            /** @description As created. */
-                            terms_and_conditions?: string;
-                            /** @description The business name members see; `null` when your trading name is shown. */
-                            advertised_name?: unknown;
-                            /** @description The notification members who opted in get when the offer starts. `null` on offers created before these fields existed: those offers are never sent as a notification. */
-                            push_notification_title?: string;
-                            /** @description The notification members who opted in get when the offer starts. `null` on offers created before these fields existed: those offers are never sent as a notification. */
-                            push_notification_message?: string;
-                            /** @description The button's text: `claim_offer`, `visit_website`, `install_app`, `book_now`, `get_directions` or `custom`. `claim_offer` on offers created before the button text could be chosen. */
-                            button_preset?: string;
-                            /** @description Your own button text when `button_preset` is `custom`; otherwise `null`. */
-                            button_text?: unknown;
-                            /** @description As created. */
-                            url?: string;
-                            /** @description Signed URL of the image. It expires, so do not store it. */
-                            image?: string;
-                            /** @description Where the offer is shown. */
-                            latitude?: number;
-                            /** @description Where the offer is shown. */
-                            longitude?: number;
-                            /** @description Where the offer is shown. */
-                            radius?: number;
-                            /** @description For example `["Male","Female"]`; empty when the offer targets every gender. */
-                            gender?: string[];
-                            /** @description `{interest_id, interest_name}` objects; empty when no interest targeting was applied. */
-                            interests?: {
-                                interest_id?: number;
-                                interest_name?: string;
-                            }[];
-                            /** @description ISO 8601, UTC. */
-                            start_datetime?: string;
-                            /** @description ISO 8601, UTC. */
-                            expiry_datetime?: string;
-                            /** @description ISO 8601, UTC. */
-                            creation_datetime?: string;
-                            /** @description Awaiting Payment, Active, Scheduled, Paused or Ended. */
-                            offer_status?: string;
-                            /** @description `enabled` or `disabled`: whether an Admin has disabled the offer. */
-                            status?: string;
-                        }[];
-                        pagination?: {
-                            limit?: number;
-                            count?: number;
-                            has_more?: boolean;
-                            /** @description Can be null. */
-                            next_cursor?: unknown;
-                        };
+                        data?: components["schemas"]["Offer"][];
+                        pagination?: components["schemas"]["Page"];
                     };
                 };
             };
@@ -1505,7 +1635,7 @@ export interface operations {
                      */
                     expiry_datetime: string;
                     /**
-                     * @description `E` = Stripe payment link by email; `B` = deduct from organisation balance (the balance of the offer's mode: TEST and LIVE balances are separate). For `E`, an organisation registered in the UK is charged VAT at 20% on top, as a separate line on the Stripe payment page. The offer's price and balance stay net of VAT.
+                     * @description `E` = Stripe payment link by email; `B` = deduct from your own balance: the balance of the person who owns the API key, in the offer's mode (TEST and LIVE balances are separate). The Organisation balance in the Ad Portal is everyone's balances added together, not a shared wallet. For `E`, an organisation registered in the UK is charged VAT at 20% on top, as a separate line on the Stripe payment page. The offer's price and balance stay net of VAT.
                      * @enum {string}
                      */
                     payment_method: "E" | "B";
@@ -1523,7 +1653,9 @@ export interface operations {
              *
              *     E2: The image failed automated content moderation: nothing created. Choose a different image.
              *
-             *     E3: The organisation's balance is less than the offer's cost (`payment_method=B` only): top up and retry.
+             *     E3: Your balance (the API key owner's, in the offer's mode) is less than the offer's cost (`payment_method=B` only): top up in the Ad Portal and retry.
+             *
+             *     E17: LIVE only: this would go over one of your organisation's spending limits (for one listing, a day or a month, the organisation's or the API key owner's own). Nothing was created or charged. `limit` gives `applies_to` (`organisation` or `person`), `period` (`listing`, `day` or `month`), `amount`, `spent`, `price`, `currency`, `resets_at` (UTC, `null` for one listing) and `time_zone`. An Org Admin sets limits in the Ad Portal under Settings. A dry run returns the same.
              */
             200: {
                 headers: {
@@ -1638,6 +1770,174 @@ export interface operations {
             };
             /** @description Internal server error. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Path parameter. Example: `45` */
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Offer returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "offer_id": 45,
+                     *       "title": "20% off summer sale",
+                     *       "category": "Retail",
+                     *       "description": "Discount valid through July",
+                     *       "terms_and_conditions": "Valid online only.",
+                     *       "advertised_name": null,
+                     *       "push_notification_title": "20% off this summer",
+                     *       "push_notification_message": "Show this at the till for 20% off everything until the end of July.",
+                     *       "button_preset": "claim_offer",
+                     *       "button_text": null,
+                     *       "url": "https://advertiseroffer.com",
+                     *       "image": "https://ads.agilis.dating/92/offers/45/offer_orig.png",
+                     *       "latitude": 51.5074,
+                     *       "longitude": -0.1278,
+                     *       "radius": 10,
+                     *       "gender": [
+                     *         "Male",
+                     *         "Female"
+                     *       ],
+                     *       "interests": [
+                     *         {
+                     *           "interest_id": 3,
+                     *           "interest_name": "Cooking"
+                     *         },
+                     *         {
+                     *           "interest_id": 7,
+                     *           "interest_name": "Fitness"
+                     *         }
+                     *       ],
+                     *       "start_datetime": "2027-07-10T08:00:00Z",
+                     *       "expiry_datetime": "2027-07-12T20:30:00Z",
+                     *       "creation_datetime": "2027-06-01T10:00:00Z",
+                     *       "offer_status": "Active",
+                     *       "status": "enabled"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Offer"];
+                };
+            };
+            /** @description Invalid API key or disabled account. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
+                };
+            };
+            /** @description E1: "Offer not found": no such offer, or it belongs to another account, is in the other mode, or was deleted. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
+                };
+            };
+            /** @description Rate limit exceeded (60 requests a minute per API key, or repeated invalid keys): wait for the number of seconds in Retry-After. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. Sent when the per-key limit or the invalid-key limit is reached. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
+                };
+            };
+            /** @description Internal server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteOffer: {
+        parameters: {
+            query?: {
+                /** @description Optional. `true` answers with what deleting would do, including the Unused Time `refund` it would credit, marked `dry_run: true`. Nothing is deleted. */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Path parameter. Example: `45` */
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description S1: Offer deleted successfully. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "return_code": "S1",
+                     *       "message": "Offer has been deleted."
+                     *     }
+                     */
+                    "application/json": {
+                        return_code?: string;
+                        message?: string;
+                    };
+                };
+            };
+            /** @description E1: Invalid input, or "Offer not found": the offer does not belong to this account or is in the other mode. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
+                };
+            };
+            /** @description E6: The payment for this offer has just been completed, so it is no longer awaiting payment. Nothing has been deleted. Retrieve the offer again; if you still delete it, its Unused Time is credited to your balance. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
+                };
+            };
+            /** @description Rate limit exceeded (60 requests a minute per API key, or repeated invalid keys): wait for the number of seconds in Retry-After. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. Sent when the per-key limit or the invalid-key limit is reached. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
+                };
+            };
+            /** @description E7: The payment page could not be closed. Nothing has been deleted. Try again in a few minutes. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1768,7 +2068,7 @@ export interface operations {
     getOfferAnalytics: {
         parameters: {
             query: {
-                /** @description One of `24h`, `7d`, `30d`, `60d`, `90d` or `all`. */
+                /** @description One of `24h`, `7d`, `30d`, `60d`, `90d` or `all`. The period runs back from now: `7d` is the last 7 × 24 hours. */
                 interval: "24h" | "7d" | "30d" | "60d" | "90d" | "all";
             };
             header?: never;
@@ -1789,27 +2089,328 @@ export interface operations {
                     /**
                      * @example {
                      *       "offer_id": 45,
-                     *       "interval": "30d",
+                     *       "interval": "7d",
                      *       "start_datetime": "2027-07-10T08:00:00Z",
                      *       "end_datetime": "2027-08-09T08:00:00Z",
                      *       "status": "Active",
                      *       "metrics": {
-                     *         "views": 4789,
-                     *         "clicks": 1032
+                     *         "views": 3933,
+                     *         "clicks": 853
+                     *       },
+                     *       "time_zone": "Europe/London",
+                     *       "by_day": [
+                     *         {
+                     *           "date": "2027-08-01",
+                     *           "views": 212,
+                     *           "clicks": 41
+                     *         },
+                     *         {
+                     *           "date": "2027-08-02",
+                     *           "views": 498,
+                     *           "clicks": 96
+                     *         },
+                     *         {
+                     *           "date": "2027-08-03",
+                     *           "views": 455,
+                     *           "clicks": 88
+                     *         },
+                     *         {
+                     *           "date": "2027-08-04",
+                     *           "views": 530,
+                     *           "clicks": 121
+                     *         },
+                     *         {
+                     *           "date": "2027-08-05",
+                     *           "views": 611,
+                     *           "clicks": 140
+                     *         },
+                     *         {
+                     *           "date": "2027-08-06",
+                     *           "views": 702,
+                     *           "clicks": 166
+                     *         },
+                     *         {
+                     *           "date": "2027-08-07",
+                     *           "views": 684,
+                     *           "clicks": 149
+                     *         },
+                     *         {
+                     *           "date": "2027-08-08",
+                     *           "views": 241,
+                     *           "clicks": 52
+                     *         }
+                     *       ],
+                     *       "demographics": {
+                     *         "min_group_size": 5,
+                     *         "views": {
+                     *           "total": 3638,
+                     *           "has_hidden_groups": true,
+                     *           "by_gender": [
+                     *             {
+                     *               "gender": "Female",
+                     *               "count": 1864
+                     *             },
+                     *             {
+                     *               "gender": "Male",
+                     *               "count": 1694
+                     *             },
+                     *             {
+                     *               "gender": "Non-binary",
+                     *               "count": 80
+                     *             }
+                     *           ],
+                     *           "groups": [
+                     *             {
+                     *               "age_group": "18-24",
+                     *               "gender": "Female",
+                     *               "count": 310,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "18-24",
+                     *               "gender": "Male",
+                     *               "count": 262,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "18-24",
+                     *               "gender": "Non-binary",
+                     *               "count": 22,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "25-34",
+                     *               "gender": "Female",
+                     *               "count": 640,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "25-34",
+                     *               "gender": "Male",
+                     *               "count": 590,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "25-34",
+                     *               "gender": "Non-binary",
+                     *               "count": 41,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "35-44",
+                     *               "gender": "Female",
+                     *               "count": 452,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "35-44",
+                     *               "gender": "Male",
+                     *               "count": 431,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "35-44",
+                     *               "gender": "Non-binary",
+                     *               "count": 17,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "45-54",
+                     *               "gender": "Female",
+                     *               "count": 268,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "45-54",
+                     *               "gender": "Male",
+                     *               "count": 251,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "45-54",
+                     *               "gender": "Non-binary",
+                     *               "count": null,
+                     *               "hidden": true
+                     *             },
+                     *             {
+                     *               "age_group": "55-64",
+                     *               "gender": "Female",
+                     *               "count": 139,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "55-64",
+                     *               "gender": "Male",
+                     *               "count": 117,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "55-64",
+                     *               "gender": "Non-binary",
+                     *               "count": null,
+                     *               "hidden": true
+                     *             },
+                     *             {
+                     *               "age_group": "65+",
+                     *               "gender": "Female",
+                     *               "count": 55,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "65+",
+                     *               "gender": "Male",
+                     *               "count": 43,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "65+",
+                     *               "gender": "Non-binary",
+                     *               "count": null,
+                     *               "hidden": true
+                     *             }
+                     *           ]
+                     *         },
+                     *         "clicks": {
+                     *           "total": 839,
+                     *           "has_hidden_groups": true,
+                     *           "by_gender": [
+                     *             {
+                     *               "gender": "Female",
+                     *               "count": 458
+                     *             },
+                     *             {
+                     *               "gender": "Male",
+                     *               "count": 366
+                     *             },
+                     *             {
+                     *               "gender": "Non-binary",
+                     *               "count": 15
+                     *             }
+                     *           ],
+                     *           "groups": [
+                     *             {
+                     *               "age_group": "18-24",
+                     *               "gender": "Female",
+                     *               "count": 97,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "18-24",
+                     *               "gender": "Male",
+                     *               "count": 64,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "18-24",
+                     *               "gender": "Non-binary",
+                     *               "count": 6,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "25-34",
+                     *               "gender": "Female",
+                     *               "count": 176,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "25-34",
+                     *               "gender": "Male",
+                     *               "count": 139,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "25-34",
+                     *               "gender": "Non-binary",
+                     *               "count": 9,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "35-44",
+                     *               "gender": "Female",
+                     *               "count": 104,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "35-44",
+                     *               "gender": "Male",
+                     *               "count": 92,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "35-44",
+                     *               "gender": "Non-binary",
+                     *               "count": null,
+                     *               "hidden": true
+                     *             },
+                     *             {
+                     *               "age_group": "45-54",
+                     *               "gender": "Female",
+                     *               "count": 51,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "45-54",
+                     *               "gender": "Male",
+                     *               "count": 47,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "45-54",
+                     *               "gender": "Non-binary",
+                     *               "count": null,
+                     *               "hidden": true
+                     *             },
+                     *             {
+                     *               "age_group": "55-64",
+                     *               "gender": "Female",
+                     *               "count": 22,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "55-64",
+                     *               "gender": "Male",
+                     *               "count": 18,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "55-64",
+                     *               "gender": "Non-binary",
+                     *               "count": null,
+                     *               "hidden": true
+                     *             },
+                     *             {
+                     *               "age_group": "65+",
+                     *               "gender": "Female",
+                     *               "count": 8,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "65+",
+                     *               "gender": "Male",
+                     *               "count": 6,
+                     *               "hidden": false
+                     *             },
+                     *             {
+                     *               "age_group": "65+",
+                     *               "gender": "Non-binary",
+                     *               "count": null,
+                     *               "hidden": true
+                     *             }
+                     *           ]
+                     *         }
                      *       }
                      *     }
                      */
-                    "application/json": {
-                        offer_id?: number;
-                        interval?: string;
-                        start_datetime?: string;
-                        end_datetime?: string;
-                        status?: string;
-                        metrics?: {
-                            views?: number;
-                            clicks?: number;
-                        };
-                    };
+                    "application/json": components["schemas"]["OfferAnalytics"];
+                };
+            };
+            /** @description Missing or invalid `interval`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
                 };
             };
             /** @description Invalid API key, disabled account, or the offer does not belong to this account or is in the other mode. */
@@ -1834,77 +2435,6 @@ export interface operations {
             };
             /** @description Internal server error. */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    deleteOffer: {
-        parameters: {
-            query?: {
-                /** @description Optional. `true` answers with what deleting would do, including the Unused Time `refund` it would credit, marked `dry_run: true`. Nothing is deleted. */
-                dry_run?: boolean;
-            };
-            header?: never;
-            path: {
-                /** @description Path parameter. Example: `45` */
-                offer_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description S1: Offer deleted successfully. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "return_code": "S1",
-                     *       "message": "Offer has been deleted."
-                     *     }
-                     */
-                    "application/json": {
-                        return_code?: string;
-                        message?: string;
-                    };
-                };
-            };
-            /** @description E1: Invalid input, or "Offer not found": the offer does not belong to this account or is in the other mode. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnCode"];
-                };
-            };
-            /** @description E6: The payment for this offer has just been completed, so it is no longer awaiting payment. Nothing has been deleted. Retrieve the offer again; if you still delete it, its Unused Time is credited to your balance. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnCode"];
-                };
-            };
-            /** @description Rate limit exceeded (60 requests a minute per API key, or repeated invalid keys): wait for the number of seconds in Retry-After. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait. Sent when the per-key limit or the invalid-key limit is reached. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnCode"];
-                };
-            };
-            /** @description E7: The payment page could not be closed. Nothing has been deleted. Try again in a few minutes. */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1994,11 +2524,7 @@ export interface operations {
                      *     }
                      */
                     "application/json": {
-                        categories?: {
-                            category_id?: number;
-                            code?: string;
-                            category_name?: string;
-                        }[];
+                        categories?: components["schemas"]["Category"][];
                     };
                 };
             };
@@ -2192,12 +2718,43 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    /** @description The full field set of `POST /events`, validated exactly as on publish. */
-                    title?: string;
-                    /** @description The full field set of `POST /events`, validated exactly as on publish. */
-                    description?: string;
-                    /** @description The full field set of `POST /events`, validated exactly as on publish. */
-                    venue_name?: string;
+                    /** @description Up to 120 characters. */
+                    title: string;
+                    /** @description Up to 5,000 characters. */
+                    description: string;
+                    /** @description Example: `Bar Salsa`. Read, with the title and description, to determine the category. */
+                    venue_name: string;
+                    /** @description Street address of the venue. */
+                    address: string;
+                    /** @description Example: `London` */
+                    city: string;
+                    /** @description ISO 3166-1 alpha-2. Example: `GB` (not UK). */
+                    country_code: string;
+                    /** @description Latitude first, then longitude, of the venue. Example: `51.5133`, `-0.1300`. **Coordinates are required and an address is not a substitute.** Every member sees how far the venue is from them, and that distance orders the list and drives the radius filter. `address` and `city` are shown to members but are never converted to coordinates on our side. */
+                    location: number[];
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601, UTC only. Must be in the future and no more than 5 years ahead. Example: `2027-10-16T18:30:00Z`
+                     */
+                    starts_at: string;
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601, UTC only. Must be after `starts_at`.
+                     */
+                    ends_at: string;
+                    /**
+                     * Format: uri
+                     * @description **Required.** The http(s) address of your own booking page. Members tap through to it to book; Agilis does not sell tickets. An event cannot be published without one.
+                     */
+                    url: string;
+                    /** @description The business name members see as “Listed by …” instead of your trading name. Up to 100 characters; must not start with http://, https:// or www.; no HTML or line breaks. Omit or send empty to show your trading name. You must be authorised by the business you name. */
+                    advertised_name?: string;
+                    /** @description Ticket price, shown to members. Omit both to show no price (such events sort after priced ones when members sort by price). Send `0` for both to mark the event as free. Send the same value twice for a single price. */
+                    price_min?: number;
+                    /** @description Ticket price, shown to members. Omit both to show no price (such events sort after priced ones when members sort by price). Send `0` for both to mark the event as free. Send the same value twice for a single price. */
+                    price_max?: number;
+                    /** @description Currency of the ticket price, one of [`GET /event-currencies`](https://www.agilis.dating/api-doc#eventCurrenciesSectionid). Required whenever a price is supplied. It describes the ticket price only and has no effect on what you are charged. */
+                    currency?: string;
                     /** @description JPG or PNG, detected from the file's content (not its name), up to **10 MB**, at least **1280 × 720** pixels. Members see events at 16:9: the image is scaled to fill a 16:9 frame with its centre kept and the overflow trimmed (a *centred cover crop*), never stretched or letterboxed. Pass `crop[x]`, `crop[y]`, `crop[w]` to choose the area yourself. If the area would be below 1280 × 720 the image is rejected rather than enlarged. Every image is decoded and re-encoded (so only a fresh copy is stored, with EXIF data including GPS removed), content-moderated, and scanned. Use `POST /events/preview` to see the result before paying. */
                     image?: string;
                     /** @description With `image`: the top-left corner and width, in pixels of the uploaded image, of the 16:9 area to use. The height is derived. Minimum width 1280. Omit for the centred cover crop. */
@@ -2258,10 +2815,7 @@ export interface operations {
                      */
                     "application/json": {
                         return_code?: string;
-                        category?: {
-                            category_id?: number;
-                            category_name?: string;
-                        };
+                        category?: components["schemas"]["Category"];
                         listing_fee?: number;
                         currency?: string;
                         balance?: number;
@@ -2401,52 +2955,8 @@ export interface operations {
                      *     }
                      */
                     "application/json": {
-                        data?: {
-                            event_id?: number;
-                            title?: string;
-                            description?: string;
-                            category?: {
-                                category_id?: number;
-                                category_name?: string;
-                            };
-                            venue_name?: string;
-                            address?: string;
-                            city?: string;
-                            country_code?: string;
-                            latitude?: number;
-                            longitude?: number;
-                            starts_at?: string;
-                            ends_at?: string;
-                            url?: string;
-                            /** @description Can be null. */
-                            advertised_name?: unknown;
-                            price_min?: number;
-                            price_max?: number;
-                            currency?: string;
-                            image?: string;
-                            image_large?: string;
-                            image_thumb?: string;
-                            event_status?: string;
-                            attendees?: string;
-                            owner?: {
-                                user_id?: number;
-                                name?: string;
-                            };
-                            environment?: string;
-                            reschedule_count?: number;
-                            /** @description Can be null. */
-                            cloned_from_event_id?: unknown;
-                            creation_datetime?: string;
-                            /** @description Can be null. */
-                            last_edited_at?: unknown;
-                        }[];
-                        pagination?: {
-                            limit?: number;
-                            count?: number;
-                            has_more?: boolean;
-                            /** @description Can be null. */
-                            next_cursor?: unknown;
-                        };
+                        data?: components["schemas"]["Event"][];
+                        pagination?: components["schemas"]["Page"];
                     };
                 };
             };
@@ -2582,6 +3092,8 @@ export interface operations {
              *     E2: The image failed content moderation. Nothing was charged. Retry with the same Idempotency-Key and a different image.
              *
              *     E3: Insufficient balance. Nothing was created. Top up in the Ad Portal and retry with the same Idempotency-Key.
+             *
+             *     E17: LIVE only: this would go over one of your organisation's spending limits (for one listing, a day or a month, the organisation's or the API key owner's own). Nothing was created or charged. `limit` gives `applies_to` (`organisation` or `person`), `period` (`listing`, `day` or `month`), `amount`, `spent`, `price`, `currency`, `resets_at` (UTC, `null` for one listing) and `time_zone`. An Org Admin sets limits in the Ad Portal under Settings. A dry run returns the same.
              */
             200: {
                 headers: {
@@ -2610,10 +3122,7 @@ export interface operations {
                         payment_url?: unknown;
                         amount_charged?: number;
                         currency?: string;
-                        category?: {
-                            category_id?: number;
-                            category_name?: string;
-                        };
+                        category?: components["schemas"]["Category"];
                     };
                 };
             };
@@ -2707,7 +3216,38 @@ export interface operations {
                      * @example {
                      *       "event_id": 3104,
                      *       "title": "Beginners Cuban Salsa: Friday Social",
-                     *       "…": "every field of the list row, plus:",
+                     *       "description": "Drop-in class for absolute beginners, followed by a social until late. No partner needed.",
+                     *       "category": {
+                     *         "category_id": 9,
+                     *         "category_name": "Classes & workshops"
+                     *       },
+                     *       "venue_name": "Bar Salsa",
+                     *       "address": "96 Charing Cross Road",
+                     *       "city": "London",
+                     *       "country_code": "GB",
+                     *       "latitude": 51.5133,
+                     *       "longitude": -0.13,
+                     *       "starts_at": "2027-10-16T18:30:00Z",
+                     *       "ends_at": "2027-10-16T23:00:00Z",
+                     *       "url": "https://www.barsalsa.co.uk/classes/friday",
+                     *       "advertised_name": null,
+                     *       "price_min": 12,
+                     *       "price_max": 12,
+                     *       "currency": "GBP",
+                     *       "image": "https://cdn.agilis.dating/92/events/5f0c…/event_orig.jpg",
+                     *       "image_large": "https://cdn.agilis.dating/92/events/5f0c…/event_large.jpg",
+                     *       "image_thumb": "https://cdn.agilis.dating/92/events/5f0c…/event_thumb.jpg",
+                     *       "event_status": "Scheduled",
+                     *       "attendees": "10-25",
+                     *       "owner": {
+                     *         "user_id": 41,
+                     *         "name": "Tom Reid"
+                     *       },
+                     *       "environment": "LIVE",
+                     *       "reschedule_count": 0,
+                     *       "cloned_from_event_id": null,
+                     *       "creation_datetime": "2027-09-20T10:00:00Z",
+                     *       "last_edited_at": null,
                      *       "can_manage": true,
                      *       "can_delete": false,
                      *       "listing_price": 10,
@@ -2743,42 +3283,7 @@ export interface operations {
                      *       ]
                      *     }
                      */
-                    "application/json": {
-                        event_id?: number;
-                        title?: string;
-                        can_manage?: boolean;
-                        can_delete?: boolean;
-                        listing_price?: number;
-                        billing_currency?: string;
-                        invoice_id?: string;
-                        app_synced_at?: string;
-                        has_member_interaction?: boolean;
-                        image_master?: {
-                            width?: number;
-                            height?: number;
-                            crop?: {
-                                x?: number;
-                                y?: number;
-                                w?: number;
-                                h?: number;
-                            };
-                            /** @description Can be null. */
-                            url?: unknown;
-                        };
-                        history?: {
-                            action?: string;
-                            channel?: string;
-                            acted_by_user_id?: number;
-                            acted_by?: string;
-                            details?: {
-                                environment?: number;
-                                category_id?: number;
-                                image_source?: string;
-                            };
-                            acknowledged?: boolean;
-                            at?: string;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["Event"];
                 };
             };
             /** @description Invalid or missing API key, or a disabled account. Every bad key gets the same 401. */
@@ -2967,10 +3472,7 @@ export interface operations {
                         message?: string;
                         event_id?: number;
                         status?: string;
-                        category?: {
-                            category_id?: number;
-                            category_name?: string;
-                        };
+                        category?: components["schemas"]["Category"];
                         changed_fields?: string[];
                         image?: string;
                         image_large?: string;
@@ -4126,8 +4628,38 @@ export interface operations {
                      *             "object": {
                      *               "offer_id": 45,
                      *               "title": "20% off summer sale",
+                     *               "category": "Retail",
+                     *               "description": "Discount valid through July",
+                     *               "terms_and_conditions": "Valid online only.",
+                     *               "advertised_name": null,
+                     *               "push_notification_title": "20% off this summer",
+                     *               "push_notification_message": "Show this at the till for 20% off everything until the end of July.",
+                     *               "button_preset": "claim_offer",
+                     *               "button_text": null,
+                     *               "url": "https://advertiseroffer.com",
+                     *               "image": "https://ads.agilis.dating/92/offers/45/offer_orig.png",
+                     *               "latitude": 51.5074,
+                     *               "longitude": -0.1278,
+                     *               "radius": 10,
+                     *               "gender": [
+                     *                 "Male",
+                     *                 "Female"
+                     *               ],
+                     *               "interests": [
+                     *                 {
+                     *                   "interest_id": 3,
+                     *                   "interest_name": "Cooking"
+                     *                 },
+                     *                 {
+                     *                   "interest_id": 7,
+                     *                   "interest_name": "Fitness"
+                     *                 }
+                     *               ],
+                     *               "start_datetime": "2027-07-10T08:00:00Z",
+                     *               "expiry_datetime": "2027-07-12T20:30:00Z",
+                     *               "creation_datetime": "2027-06-01T10:00:00Z",
                      *               "offer_status": "Active",
-                     *               "…": "…"
+                     *               "status": "enabled"
                      *             }
                      *           },
                      *           "request": {
@@ -4164,11 +4696,7 @@ export interface operations {
                             livemode?: boolean;
                             test?: boolean;
                             data?: {
-                                object?: {
-                                    offer_id?: number;
-                                    title?: string;
-                                    offer_status?: string;
-                                };
+                                object?: components["schemas"]["Offer"];
                             };
                             request?: {
                                 source?: string;
@@ -4187,13 +4715,7 @@ export interface operations {
                                 delivered_at?: unknown;
                             }[];
                         }[];
-                        pagination?: {
-                            limit?: number;
-                            count?: number;
-                            has_more?: boolean;
-                            /** @description Can be null. */
-                            next_cursor?: unknown;
-                        };
+                        pagination?: components["schemas"]["Page"];
                     };
                 };
             };
@@ -4266,7 +4788,39 @@ export interface operations {
                      *       "data": {
                      *         "object": {
                      *           "offer_id": 45,
-                     *           "…": "…"
+                     *           "title": "20% off summer sale",
+                     *           "category": "Retail",
+                     *           "description": "Discount valid through July",
+                     *           "terms_and_conditions": "Valid online only.",
+                     *           "advertised_name": null,
+                     *           "push_notification_title": "20% off this summer",
+                     *           "push_notification_message": "Show this at the till for 20% off everything until the end of July.",
+                     *           "button_preset": "claim_offer",
+                     *           "button_text": null,
+                     *           "url": "https://advertiseroffer.com",
+                     *           "image": "https://ads.agilis.dating/92/offers/45/offer_orig.png",
+                     *           "latitude": 51.5074,
+                     *           "longitude": -0.1278,
+                     *           "radius": 10,
+                     *           "gender": [
+                     *             "Male",
+                     *             "Female"
+                     *           ],
+                     *           "interests": [
+                     *             {
+                     *               "interest_id": 3,
+                     *               "interest_name": "Cooking"
+                     *             },
+                     *             {
+                     *               "interest_id": 7,
+                     *               "interest_name": "Fitness"
+                     *             }
+                     *           ],
+                     *           "start_datetime": "2027-07-10T08:00:00Z",
+                     *           "expiry_datetime": "2027-07-12T20:30:00Z",
+                     *           "creation_datetime": "2027-06-01T10:00:00Z",
+                     *           "offer_status": "Active",
+                     *           "status": "enabled"
                      *         }
                      *       },
                      *       "request": {
@@ -4294,9 +4848,7 @@ export interface operations {
                         livemode?: boolean;
                         test?: boolean;
                         data?: {
-                            object?: {
-                                offer_id?: number;
-                            };
+                            object?: components["schemas"]["Offer"];
                         };
                         request?: {
                             source?: string;
@@ -4565,7 +5117,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                         /**
                          * @description B: paid from your balance. E: awaiting payment by Stripe link.
                          * @enum {string}
@@ -4701,7 +5253,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                         /** @description The amount paid. */
                         amount_paid?: number | null;
                         /** @description ISO 4217 code of the amounts, your billing currency. Example: GBP */
@@ -4831,7 +5383,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                         /**
                          * @description declined: the card was declined (the payer can try again); failed: the payment failed; expired: the payment link expired.
                          * @enum {string}
@@ -4963,7 +5515,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                     };
                     request: {
                         /**
@@ -5087,7 +5639,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                         /**
                          * @description Who paused it: your organisation, or Agilis.
                          * @enum {string}
@@ -5216,7 +5768,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                         /**
                          * @description Who resumed it: your organisation, or Agilis.
                          * @enum {string}
@@ -5346,7 +5898,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                         /** @description Credited to your balance for time the Offer did not run (0 if none). */
                         unused_time_credited?: number;
                         /** @description ISO 4217 code of the amounts, your billing currency. Example: GBP */
@@ -5475,7 +6027,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                         /** @description Credited to your balance for time the Offer did not run (0 if none). */
                         unused_time_credited?: number;
                         /** @description ISO 4217 code of the amounts, your billing currency. Example: GBP */
@@ -5602,7 +6154,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                     };
                     request: {
                         /**
@@ -5725,7 +6277,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Offer, in the same shape as an item of GET /offers. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Offer"];
                     };
                     request: {
                         /**
@@ -5850,7 +6402,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Event, in the same shape as an item of GET /events. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Event"];
                         /** @description The listing fee taken from your balance (0 for a TEST event). */
                         amount_charged?: number;
                         /** @description ISO 4217 code of the amounts, your billing currency. Example: GBP */
@@ -5981,7 +6533,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Event, in the same shape as an item of GET /events. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Event"];
                         /** @description The fields that changed. */
                         changed_fields?: string[];
                     };
@@ -6107,7 +6659,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Event, in the same shape as an item of GET /events. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Event"];
                         /** @description How many times it has been rescheduled. */
                         reschedule_count?: number;
                     };
@@ -6232,7 +6784,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Event, in the same shape as an item of GET /events. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Event"];
                     };
                     request: {
                         /**
@@ -6355,7 +6907,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Event, in the same shape as an item of GET /events. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Event"];
                     };
                     request: {
                         /**
@@ -6478,7 +7030,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         /** @description The Event, in the same shape as an item of GET /events. */
-                        object: Record<string, never>;
+                        object: components["schemas"]["Event"];
                     };
                     request: {
                         /**
@@ -6576,7 +7128,7 @@ export interface operations {
                         of_which_promo_credit?: number;
                         /** @description ISO 4217 code of the amounts, your billing currency. Example: GBP */
                         currency?: string;
-                        /** @description Your organisation balance after the top-up. */
+                        /** @description Your Organisation balance (everyone's balances added together) after the top-up. */
                         balance?: number;
                     };
                     request: {
@@ -6668,7 +7220,7 @@ export interface operations {
                     test?: boolean;
                     data: {
                         object: null;
-                        /** @description Your organisation balance now. */
+                        /** @description Your Organisation balance (everyone's balances added together) now. */
                         balance?: number;
                         /** @description The alert amount set in Settings. */
                         alert_amount?: number;

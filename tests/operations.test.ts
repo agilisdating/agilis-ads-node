@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Agilis } from '../src/index.js';
-import { formOf, jsonOf, setup, TEST_KEY, type RecordedCall } from './helpers.js';
+import { NotFoundError, type Agilis } from '../src/index.js';
+import { formOf, json, jsonOf, setup, TEST_KEY, type RecordedCall } from './helpers.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -106,6 +106,7 @@ const cases: Case[] = [
     method: 'POST',
     path: '/offers/45/resume',
   },
+  { name: 'offers.get', call: (c) => c.offers.get(45), method: 'GET', path: '/offers/45' },
   {
     name: 'offers.analytics',
     call: (c) => c.offers.analytics(45, { interval: '7d' }),
@@ -488,5 +489,51 @@ describe('operations', () => {
     expect(result.lastResponse.status).toBe(200);
     expect(result.lastResponse.headers.get('x-ratelimit-remaining')).toBe('59');
     expect(Object.keys(result)).toEqual(['categories']);
+  });
+
+  it('reads one Offer, and maps an unknown or other-mode Offer to NotFoundError', async () => {
+    const offer = { offer_id: 45, title: '20% off summer sale', offer_status: 'Active' };
+    const { client } = setup([
+      json(offer),
+      json({ return_code: 'E1', message: 'Offer not found' }, 404),
+    ]);
+    const result = await client.offers.get(45);
+    expect(result.offer_status).toBe('Active');
+    expect(result.offer_id).toBe(45);
+    await expect(client.offers.get(46)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('returns the Offer analytics by day and by age group and gender, with hidden groups as null', async () => {
+    const split = (shown: number) => ({
+      total: shown,
+      has_hidden_groups: true,
+      by_gender: [{ gender: 'Female', count: shown }],
+      groups: [
+        { age_group: '18-24', gender: 'Female', count: shown, hidden: false },
+        { age_group: '18-24', gender: 'Male', count: null, hidden: true },
+      ],
+    });
+    const body = {
+      offer_id: 45,
+      interval: '7d',
+      status: 'Active',
+      metrics: { views: 12, clicks: 7 },
+      time_zone: 'Europe/London',
+      by_day: [
+        { date: '2026-11-28', views: 5, clicks: 2 },
+        { date: '2026-11-29', views: 7, clicks: 5 },
+      ],
+      demographics: { min_group_size: 5, views: split(9), clicks: split(5) },
+    };
+    const { client } = setup([json(body)]);
+    const result = await client.offers.analytics(45, { interval: '7d' });
+    expect(result.time_zone).toBe('Europe/London');
+    expect(result.by_day?.map((d) => d.views)).toEqual([5, 7]);
+    expect(result.demographics?.min_group_size).toBe(5);
+    const hidden = result.demographics?.views?.groups?.[1];
+    expect(hidden?.hidden).toBe(true);
+    expect(hidden?.count).toBeNull();
+    expect(result.demographics?.clicks?.by_gender?.[0]?.count).toBe(5);
+    expect(result.metrics).toEqual({ views: 12, clicks: 7 });
   });
 });

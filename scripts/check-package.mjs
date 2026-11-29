@@ -16,6 +16,7 @@ for (const [name, mod] of [
   const client = new mod.Agilis({ apiKey: 'pk_test_check' });
   assert.equal(client.mode, 'test', `${name}: mode`);
   assert.equal(typeof client.offers.listAutoPaging, 'function', `${name}: offers`);
+  assert.equal(typeof client.offers.get, 'function', `${name}: offers.get`);
 }
 assert.deepEqual(Object.keys(esm).sort(), Object.keys(cjs).sort(), 'ESM and CJS exports match');
 console.log(`Package OK: ${Object.keys(esm).length} exports from ESM and CJS.`);
