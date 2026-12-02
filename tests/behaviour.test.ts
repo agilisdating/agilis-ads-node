@@ -378,3 +378,40 @@ describe('pagination', () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe('balance.addTestFunds', () => {
+  it('returns the test funds added and the new Test balance', async () => {
+    const body = {
+      return_code: 'S1',
+      amount_added: 100,
+      currency: 'GBP',
+      balance: 2391.22,
+      organisation_balance: 2391.22,
+      message: 'Test funds added. Nothing was charged.',
+    };
+    const { client, calls } = setup([json(body)]);
+    const result = await client.balance.addTestFunds();
+    expect(result).toMatchObject(body);
+    expect(result.amount_added).toBe(100);
+    expect(result.organisation_balance).toBe(2391.22);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].url.pathname).toBe('/balance/test-funds');
+    expect(calls[0].body).toBeUndefined();
+    expect(calls[0].headers['Idempotency-Key']).toBeUndefined();
+  });
+
+  it('raises PermissionError (E1) with a Live key', async () => {
+    const message =
+      'Test funds can only be added with a Test key. Live balances are topped up in the Ad Portal.';
+    const { client, calls } = setup([json({ return_code: 'E1', message }, 403)], {
+      apiKey: LIVE_KEY,
+    });
+    const error = (await client.balance.addTestFunds().catch((e: unknown) => e)) as AgilisError;
+    expect(error).toBeInstanceOf(PermissionError);
+    expect(error.status).toBe(403);
+    expect(error.returnCode).toBe('E1');
+    expect(error.message).toBe(message);
+    expect(calls).toHaveLength(1);
+  });
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Add test funds to your Test balance (`POST /balance/test-funds`): `balance.addTestFunds()`, with the `AddTestFundsResponse` type. Test keys only; nothing is charged, and a Live key raises `PermissionError` (`E1`).
+
 ## 0.2.0 (2026-11-29)
 
 ### Added

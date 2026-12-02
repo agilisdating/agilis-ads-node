@@ -1,6 +1,7 @@
 import { Core, type Fetch } from './core.js';
 import { AgilisError } from './errors.js';
 import {
+  Balance,
   Categories,
   EventCategories,
   EventConfigResource,
@@ -45,6 +46,7 @@ export class Agilis {
   readonly eventCategories: EventCategories;
   readonly eventCurrencies: EventCurrencies;
   readonly eventConfig: EventConfigResource;
+  readonly balance: Balance;
   readonly events: Events;
   readonly webhookEndpoints: WebhookEndpoints;
   readonly webhookEvents: WebhookEvents;
@@ -83,6 +85,7 @@ export class Agilis {
     this.eventCategories = new EventCategories(core, this.mode);
     this.eventCurrencies = new EventCurrencies(core, this.mode);
     this.eventConfig = new EventConfigResource(core, this.mode);
+    this.balance = new Balance(core, this.mode);
     this.events = new Events(core, this.mode);
     this.webhookEndpoints = new WebhookEndpoints(core, this.mode);
     this.webhookEvents = new WebhookEvents(core, this.mode);

@@ -51,6 +51,8 @@ The same calls run in this repository's CI with a Test key. CommonJS works too:
 const { Agilis } = require('@agilisdating/ads');
 ```
 
+If your Test balance runs low, `await client.balance.addTestFunds()` adds free test funds to it. It works only with a Test key: nothing is charged, and a Live key gets a `PermissionError` (`E1`).
+
 More in [`examples/`](examples): a longer Test-mode tour (including an Offer checked with `dryRun`) and a webhook receiver.
 
 ## Live mode
@@ -150,6 +152,7 @@ Path parameters are arguments; everything else is one parameters object, with th
 | `client.eventCategories.list()`                             | `GET /event-categories`                             |
 | `client.eventCurrencies.list()`                             | `GET /event-currencies`                             |
 | `client.eventConfig.get()`                                  | `GET /event-config`                                 |
+| `client.balance.addTestFunds()`                             | `POST /balance/test-funds` (Test keys only)         |
 | `client.events.preview(params)`                             | `POST /events/preview`                              |
 | `client.events.publish(params, { idempotencyKey, dryRun })` | `POST /events`                                      |
 | `client.events.list(params)`                                | `GET /events`                                       |

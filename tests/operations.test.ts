@@ -140,6 +140,12 @@ const cases: Case[] = [
     path: '/event-config',
   },
   {
+    name: 'balance.addTestFunds',
+    call: (c) => c.balance.addTestFunds(),
+    method: 'POST',
+    path: '/balance/test-funds',
+  },
+  {
     name: 'events.preview',
     call: (c) =>
       c.events.preview({
@@ -380,7 +386,9 @@ describe('operations', () => {
     const operations = Object.values(spec.paths).flatMap((item) =>
       Object.keys(item).filter((m) => ['get', 'post', 'patch', 'put', 'delete'].includes(m)),
     );
-    expect(names.size).toBe(operations.length);
+    // Operations the SDK supports that are not in the bundled OpenAPI description yet.
+    const notYetInSpec = ['balance.addTestFunds'];
+    expect(names.size - notYetInSpec.length).toBe(operations.length);
   });
 
   for (const c of cases) {
