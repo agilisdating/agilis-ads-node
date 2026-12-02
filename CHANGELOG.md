@@ -6,6 +6,10 @@
 
 - Add test funds to your Test balance (`POST /balance/test-funds`): `balance.addTestFunds()`, with the `AddTestFundsResponse` type. Test keys only; nothing is charged, and a Live key raises `PermissionError` (`E1`).
 
+### Changed
+
+- The bundled OpenAPI description and the generated types are refreshed from the published contract, which now includes `POST /balance/test-funds`.
+
 ## 0.2.0 (2026-11-29)
 
 ### Added
