@@ -184,6 +184,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/balance/test-funds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Test Funds
+         * @description **TEST keys only.** Adds free test funds to your own TEST balance (the API key owner's) and to your organisation's, so you can create TEST offers and publish TEST events without a card. Nothing is charged, no invoice is raised, and a LIVE balance never changes. There is no request body and no limit on how often you call it.
+         *
+         *     **A fixed amount in your billing currency**, the same every time and never converted: GBP, EUR, USD and CHF **100**; CAD, AUD and NZD **200**; PLN and AED **500**; DKK, NOK and SEK **1,000**; MXN **2,000**. Any other billing currency: **100**.
+         *
+         *     A LIVE key is refused with HTTP 403 and nothing changes: LIVE balances are topped up in the Ad Portal. The addition is sent as a `balance.topped_up` webhook event in TEST mode, and is listed on the Ad Portal's API activity page.
+         */
+        post: operations["addTestFunds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/event-categories": {
         parameters: {
             query?: never;
@@ -1575,7 +1599,7 @@ export interface operations {
     createOffer: {
         parameters: {
             query?: {
-                /** @description Optional. `true` checks everything and answers with what the offer would cost and how it would be paid (`price`, `matching_members`, and `balance_after` or `card_amount`), marked `dry_run: true`. Nothing is created or charged, and no `Idempotency-Key` is needed. The image is checked for type and size; its content moderation runs only when the offer is created. */
+                /** @description Optional. `true` runs every check a real create makes, image moderation included, and gives the same answer, or the same refusal, that the create would. On success it says what the offer would cost and how it would be paid (`price`, `matching_members`, and `balance` and `balance_after`, your own balance before and after, or `card_amount`), marked `dry_run: true`. Nothing is created, stored or charged, and no `Idempotency-Key` is needed. */
                 dry_run?: boolean;
             };
             header: {
@@ -1653,7 +1677,7 @@ export interface operations {
              *
              *     E2: The image failed automated content moderation: nothing created. Choose a different image.
              *
-             *     E3: Your balance (the API key owner's, in the offer's mode) is less than the offer's cost (`payment_method=B` only): top up in the Ad Portal and retry.
+             *     E3: Your balance (the API key owner's, in the offer's mode) is less than the offer's cost (`payment_method=B` only): top up in the Ad Portal and retry. LIVE message: "Your balance is insufficient. Please top up and try again." TEST message: "Your Test balance is insufficient. Add free test funds with POST /balance/test-funds (MCP: add_test_funds) or in the Ad Portal under Balance, then try again." (see [Add Test Funds](https://www.agilis.dating/api-doc#testFundsSection)).
              *
              *     E17: LIVE only: this would go over one of your organisation's spending limits (for one listing, a day or a month, the organisation's or the API key owner's own). Nothing was created or charged. `limit` gives `applies_to` (`organisation` or `person`), `period` (`listing`, `day` or `month`), `amount`, `spent`, `price`, `currency`, `resets_at` (UTC, `null` for one listing) and `time_zone`. An Org Admin sets limits in the Ad Portal under Settings. A dry run returns the same.
              */
@@ -2442,6 +2466,84 @@ export interface operations {
             };
         };
     };
+    addTestFunds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description S1: Test funds added to your TEST balance. Nothing was charged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "return_code": "S1",
+                     *       "amount_added": 100,
+                     *       "currency": "GBP",
+                     *       "balance": 115,
+                     *       "organisation_balance": 120,
+                     *       "message": "Test funds added. Nothing was charged."
+                     *     }
+                     */
+                    "application/json": {
+                        return_code?: string;
+                        /** @description What was added, in `currency`. */
+                        amount_added?: number;
+                        /** @description Your organisation's billing currency. */
+                        currency?: string;
+                        /** @description Your own TEST balance after the addition. */
+                        balance?: number;
+                        /** @description Your organisation's TEST balance (everyone's balances added together) after the addition. */
+                        organisation_balance?: number;
+                        /** @description Always "Test funds added. Nothing was charged." */
+                        message?: string;
+                    };
+                };
+            };
+            /** @description Authentication failure. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
+                };
+            };
+            /** @description E1: The key is a LIVE key: nothing changes. Message: "Test funds can only be added with a Test key. Live balances are topped up in the Ad Portal." */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
+                };
+            };
+            /** @description Rate limit exceeded (60 requests a minute per API key, or repeated invalid keys): wait for the number of seconds in Retry-After. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. Sent when the per-key limit or the invalid-key limit is reached. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCode"];
+                };
+            };
+            /** @description Internal server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listEventCategories: {
         parameters: {
             query?: never;
@@ -3010,7 +3112,7 @@ export interface operations {
     publishEvent: {
         parameters: {
             query?: {
-                /** @description Optional. `true` checks the fields, LIVE availability, the Terms, the fee and your balance, and answers with `listing_fee`, `amount_to_charge` and `balance_after`, marked `dry_run: true`. Nothing is created or charged, and no `Idempotency-Key` is needed. `POST /events/preview` shows the category and the image. */
+                /** @description Optional. `true` runs every check a real publish makes (the fields, LIVE availability, the Terms, the fee, the category, the image and its moderation, your balance and any spending limit) and gives the same answer, or the same refusal, that the publish would. On success it gives `listing_fee`, `amount_to_charge`, `category`, and `balance` and `balance_after` (your own balance before and after), marked `dry_run: true`. Nothing is created, stored or charged, and no `Idempotency-Key` is needed. */
                 dry_run?: boolean;
             };
             header: {
@@ -3091,7 +3193,7 @@ export interface operations {
              *
              *     E2: The image failed content moderation. Nothing was charged. Retry with the same Idempotency-Key and a different image.
              *
-             *     E3: Insufficient balance. Nothing was created. Top up in the Ad Portal and retry with the same Idempotency-Key.
+             *     E3: Insufficient balance. Nothing was created. Top up in the Ad Portal and retry with the same Idempotency-Key. In TEST mode the message says how to add free test funds instead: "Your Test balance is insufficient. Add free test funds with POST /balance/test-funds (MCP: add_test_funds) or in the Ad Portal under Balance, then try again." (see [Add Test Funds](https://www.agilis.dating/api-doc#testFundsSection)).
              *
              *     E17: LIVE only: this would go over one of your organisation's spending limits (for one listing, a day or a month, the organisation's or the API key owner's own). Nothing was created or charged. `limit` gives `applies_to` (`organisation` or `person`), `period` (`listing`, `day` or `month`), `amount`, `spent`, `price`, `currency`, `resets_at` (UTC, `null` for one listing) and `time_zone`. An Org Admin sets limits in the Ad Portal under Settings. A dry run returns the same.
              */

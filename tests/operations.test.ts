@@ -386,9 +386,7 @@ describe('operations', () => {
     const operations = Object.values(spec.paths).flatMap((item) =>
       Object.keys(item).filter((m) => ['get', 'post', 'patch', 'put', 'delete'].includes(m)),
     );
-    // Operations the SDK supports that are not in the bundled OpenAPI description yet.
-    const notYetInSpec = ['balance.addTestFunds'];
-    expect(names.size - notYetInSpec.length).toBe(operations.length);
+    expect(names.size).toBe(operations.length);
   });
 
   for (const c of cases) {

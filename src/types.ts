@@ -84,18 +84,7 @@ export type EventConfig = Ok<'getEventConfig'>;
 // Balance
 
 /** The answer to `balance.addTestFunds()` (`POST /balance/test-funds`). */
-export interface AddTestFundsResponse {
-  return_code?: string;
-  /** The free test funds added, in `currency`. */
-  amount_added?: number;
-  /** Your organisation's billing currency, such as `GBP`. */
-  currency?: string;
-  /** Your own Test balance after the funds were added. */
-  balance?: number;
-  /** Your organisation's Test balance: everyone's Test balances added together. */
-  organisation_balance?: number;
-  message?: string;
-}
+export type AddTestFundsResponse = Ok<'addTestFunds'>;
 
 // Events
 

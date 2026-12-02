@@ -428,7 +428,7 @@
                         "name": "dry_run",
                         "in": "query",
                         "required": false,
-                        "description": "Optional. `true` checks everything and answers with what the offer would cost and how it would be paid (`price`, `matching_members`, and `balance_after` or `card_amount`), marked `dry_run: true`. Nothing is created or charged, and no `Idempotency-Key` is needed. The image is checked for type and size; its content moderation runs only when the offer is created.",
+                        "description": "Optional. `true` runs every check a real create makes, image moderation included, and gives the same answer, or the same refusal, that the create would. On success it says what the offer would cost and how it would be paid (`price`, `matching_members`, and `balance` and `balance_after`, your own balance before and after, or `card_amount`), marked `dry_run: true`. Nothing is created, stored or charged, and no `Idempotency-Key` is needed.",
                         "schema": {
                             "type": "boolean"
                         }
@@ -588,7 +588,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "S1: Offer created: payment link issued (`E`), or Active/Scheduled if paid from balance (`B`).\n\nE2: The image failed automated content moderation: nothing created. Choose a different image.\n\nE3: Your balance (the API key owner's, in the offer's mode) is less than the offer's cost (`payment_method=B` only): top up in the Ad Portal and retry.\n\nE17: LIVE only: this would go over one of your organisation's spending limits (for one listing, a day or a month, the organisation's or the API key owner's own). Nothing was created or charged. `limit` gives `applies_to` (`organisation` or `person`), `period` (`listing`, `day` or `month`), `amount`, `spent`, `price`, `currency`, `resets_at` (UTC, `null` for one listing) and `time_zone`. An Org Admin sets limits in the Ad Portal under Settings. A dry run returns the same.",
+                        "description": "S1: Offer created: payment link issued (`E`), or Active/Scheduled if paid from balance (`B`).\n\nE2: The image failed automated content moderation: nothing created. Choose a different image.\n\nE3: Your balance (the API key owner's, in the offer's mode) is less than the offer's cost (`payment_method=B` only): top up in the Ad Portal and retry. LIVE message: \"Your balance is insufficient. Please top up and try again.\" TEST message: \"Your Test balance is insufficient. Add free test funds with POST /balance/test-funds (MCP: add_test_funds) or in the Ad Portal under Balance, then try again.\" (see [Add Test Funds](https://www.agilis.dating/api-doc#testFundsSection)).\n\nE17: LIVE only: this would go over one of your organisation's spending limits (for one listing, a day or a month, the organisation's or the API key owner's own). Nothing was created or charged. `limit` gives `applies_to` (`organisation` or `person`), `period` (`listing`, `day` or `month`), `amount`, `spent`, `price`, `currency`, `resets_at` (UTC, `null` for one listing) and `time_zone`. An Org Admin sets limits in the Ad Portal under Settings. A dry run returns the same.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -697,7 +697,7 @@
                     "S1": "Offer created: payment link issued (`E`), or Active/Scheduled if paid from balance (`B`).",
                     "E1": "One or more inputs are missing or invalid: an invalid datetime, a duration under 60 seconds, a radius outside 5 to 30 miles, an oversized image or wrong file type, an unrecognised `gender` value, an unknown `interests` id, or an `advertised_name` over 100 characters, starting with http://, https:// or www., or containing HTML or a line break. / `start_datetime` is more than 60 seconds before now (UTC): nothing created or charged. Message: \"start_datetime cannot be in the past. Use the current time or later.\" / A card payment (`payment_method=E`) below Stripe's minimum for your currency: nothing created; the message names the minimum. / The `Idempotency-Key` header is missing. Message: \"Idempotency-Key header is required.\" / `environment` is not your API key's mode: nothing created or charged. Use a key created in that mode.",
                     "E2": "The image failed automated content moderation: nothing created. Choose a different image.",
-                    "E3": "Your balance (the API key owner's, in the offer's mode) is less than the offer's cost (`payment_method=B` only): top up in the Ad Portal and retry.",
+                    "E3": "Your balance (the API key owner's, in the offer's mode) is less than the offer's cost (`payment_method=B` only): top up in the Ad Portal and retry. LIVE message: \"Your balance is insufficient. Please top up and try again.\" TEST message: \"Your Test balance is insufficient. Add free test funds with POST /balance/test-funds (MCP: add_test_funds) or in the Ad Portal under Balance, then try again.\" (see [Add Test Funds](https://www.agilis.dating/api-doc#testFundsSection)).",
                     "E4": "Offer quota limit exceeded: the user or organisation has reached its maximum number of offers.",
                     "E5": "No Agilis users match the targeting supplied: nothing created. Widen the radius or broaden the `gender` or `interests` targeting.",
                     "E6": "Your billing currency cannot be billed right now: nothing created or charged. The message is either `Your organisation's currency (XYZ) is not one Agilis bills in. An Org Admin can choose a supported billing currency in the Ad Portal. You have not been charged.` or `Prices in XYZ are temporarily unavailable because the exchange rate is out of date. Please try again later. You have not been charged.`, with your currency code in place of XYZ.",
@@ -1707,6 +1707,109 @@
                 }
             }
         },
+        "/balance/test-funds": {
+            "post": {
+                "operationId": "addTestFunds",
+                "summary": "Add Test Funds",
+                "description": "**TEST keys only.** Adds free test funds to your own TEST balance (the API key owner's) and to your organisation's, so you can create TEST offers and publish TEST events without a card. Nothing is charged, no invoice is raised, and a LIVE balance never changes. There is no request body and no limit on how often you call it.\n\n**A fixed amount in your billing currency**, the same every time and never converted: GBP, EUR, USD and CHF **100**; CAD, AUD and NZD **200**; PLN and AED **500**; DKK, NOK and SEK **1,000**; MXN **2,000**. Any other billing currency: **100**.\n\nA LIVE key is refused with HTTP 403 and nothing changes: LIVE balances are topped up in the Ad Portal. The addition is sent as a `balance.topped_up` webhook event in TEST mode, and is listed on the Ad Portal's API activity page.",
+                "tags": [
+                    "Offers"
+                ],
+                "externalDocs": {
+                    "url": "https://www.agilis.dating/api-doc#testFundsSection"
+                },
+                "responses": {
+                    "200": {
+                        "description": "S1: Test funds added to your TEST balance. Nothing was charged.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "return_code": {
+                                            "type": "string"
+                                        },
+                                        "amount_added": {
+                                            "type": "integer",
+                                            "description": "What was added, in `currency`."
+                                        },
+                                        "currency": {
+                                            "type": "string",
+                                            "description": "Your organisation's billing currency."
+                                        },
+                                        "balance": {
+                                            "type": "integer",
+                                            "description": "Your own TEST balance after the addition."
+                                        },
+                                        "organisation_balance": {
+                                            "type": "integer",
+                                            "description": "Your organisation's TEST balance (everyone's balances added together) after the addition."
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Always \"Test funds added. Nothing was charged.\""
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "return_code": "S1",
+                                    "amount_added": 100,
+                                    "currency": "GBP",
+                                    "balance": 115,
+                                    "organisation_balance": 120,
+                                    "message": "Test funds added. Nothing was charged."
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication failure.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReturnCode"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "E1: The key is a LIVE key: nothing changes. Message: \"Test funds can only be added with a Test key. Live balances are topped up in the Ad Portal.\"",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReturnCode"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded (60 requests a minute per API key, or repeated invalid keys): wait for the number of seconds in Retry-After.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReturnCode"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Seconds to wait. Sent when the per-key limit or the invalid-key limit is reached.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error."
+                    }
+                },
+                "x-return-codes": {
+                    "S1": "Test funds added to your TEST balance. Nothing was charged.",
+                    "E1": "The key is a LIVE key: nothing changes. Message: \"Test funds can only be added with a Test key. Live balances are topped up in the Ad Portal.\""
+                }
+            }
+        },
         "/event-categories": {
             "get": {
                 "operationId": "listEventCategories",
@@ -2358,7 +2461,7 @@
                         "name": "dry_run",
                         "in": "query",
                         "required": false,
-                        "description": "Optional. `true` checks the fields, LIVE availability, the Terms, the fee and your balance, and answers with `listing_fee`, `amount_to_charge` and `balance_after`, marked `dry_run: true`. Nothing is created or charged, and no `Idempotency-Key` is needed. `POST /events/preview` shows the category and the image.",
+                        "description": "Optional. `true` runs every check a real publish makes (the fields, LIVE availability, the Terms, the fee, the category, the image and its moderation, your balance and any spending limit) and gives the same answer, or the same refusal, that the publish would. On success it gives `listing_fee`, `amount_to_charge`, `category`, and `balance` and `balance_after` (your own balance before and after), marked `dry_run: true`. Nothing is created, stored or charged, and no `Idempotency-Key` is needed.",
                         "schema": {
                             "type": "boolean"
                         }
@@ -2499,7 +2602,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "S1: Event published. `amount_charged` and `currency` show what was taken from your balance, in your billing currency (0 for TEST); `category` is the category determined for it. A LIVE event appears in the app within a few minutes.\n\nE2: The image failed content moderation. Nothing was charged. Retry with the same Idempotency-Key and a different image.\n\nE3: Insufficient balance. Nothing was created. Top up in the Ad Portal and retry with the same Idempotency-Key.\n\nE17: LIVE only: this would go over one of your organisation's spending limits (for one listing, a day or a month, the organisation's or the API key owner's own). Nothing was created or charged. `limit` gives `applies_to` (`organisation` or `person`), `period` (`listing`, `day` or `month`), `amount`, `spent`, `price`, `currency`, `resets_at` (UTC, `null` for one listing) and `time_zone`. An Org Admin sets limits in the Ad Portal under Settings. A dry run returns the same.",
+                        "description": "S1: Event published. `amount_charged` and `currency` show what was taken from your balance, in your billing currency (0 for TEST); `category` is the category determined for it. A LIVE event appears in the app within a few minutes.\n\nE2: The image failed content moderation. Nothing was charged. Retry with the same Idempotency-Key and a different image.\n\nE3: Insufficient balance. Nothing was created. Top up in the Ad Portal and retry with the same Idempotency-Key. In TEST mode the message says how to add free test funds instead: \"Your Test balance is insufficient. Add free test funds with POST /balance/test-funds (MCP: add_test_funds) or in the Ad Portal under Balance, then try again.\" (see [Add Test Funds](https://www.agilis.dating/api-doc#testFundsSection)).\n\nE17: LIVE only: this would go over one of your organisation's spending limits (for one listing, a day or a month, the organisation's or the API key owner's own). Nothing was created or charged. `limit` gives `applies_to` (`organisation` or `person`), `period` (`listing`, `day` or `month`), `amount`, `spent`, `price`, `currency`, `resets_at` (UTC, `null` for one listing) and `time_zone`. An Org Admin sets limits in the Ad Portal under Settings. A dry run returns the same.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2616,7 +2719,7 @@
                     "S1": "Event published. `amount_charged` and `currency` show what was taken from your balance, in your billing currency (0 for TEST); `category` is the category determined for it. A LIVE event appears in the app within a few minutes.",
                     "E1": "Missing or invalid input: no `url`; no image source, or more than one; a `starts_at` in the past, `ends_at` before `starts_at`, or more than 5 years ahead; bad `country_code`; a price without a `currency`, or a currency not in `GET /event-currencies`; an image that is too large, too small, not a JPEG/PNG, or whose crop area is below 1280 × 720; an invalid, used or expired `preview_token`; a `source_event_id` that is not yours; an `advertised_name` over 100 characters, starting with http://, https:// or www., or containing HTML or a line break. The `message` says which. / `environment` is not your API key's mode. Nothing was created or charged.",
                     "E2": "The image failed content moderation. Nothing was charged. Retry with the same Idempotency-Key and a different image.",
-                    "E3": "Insufficient balance. Nothing was created. Top up in the Ad Portal and retry with the same Idempotency-Key.",
+                    "E3": "Insufficient balance. Nothing was created. Top up in the Ad Portal and retry with the same Idempotency-Key. In TEST mode the message says how to add free test funds instead: \"Your Test balance is insufficient. Add free test funds with POST /balance/test-funds (MCP: add_test_funds) or in the Ad Portal under Balance, then try again.\" (see [Add Test Funds](https://www.agilis.dating/api-doc#testFundsSection)).",
                     "E17": "LIVE only: this would go over one of your organisation's spending limits (for one listing, a day or a month, the organisation's or the API key owner's own). Nothing was created or charged. `limit` gives `applies_to` (`organisation` or `person`), `period` (`listing`, `day` or `month`), `amount`, `spent`, `price`, `currency`, `resets_at` (UTC, `null` for one listing) and `time_zone`. An Org Admin sets limits in the Ad Portal under Settings. A dry run returns the same.",
                     "E6": "Your organisation's billing currency cannot be billed right now. Nothing was created or charged. The message is either `Your organisation's currency (XYZ) is not one Agilis bills in. An Org Admin can choose a supported billing currency in the Ad Portal. You have not been charged. The event has not been created.` or `Prices in XYZ are temporarily unavailable because the exchange rate is out of date. Please try again later. You have not been charged. The event has not been created.`, with your currency code in place of XYZ.",
                     "E7": "LIVE publishing is temporarily unavailable. Nothing was created or charged. Retry later with the same Idempotency-Key.",
