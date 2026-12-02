@@ -187,6 +187,17 @@ export class EventConfigResource extends Resource {
   }
 }
 
+export class Balance extends Resource {
+  /**
+   * POST /balance/test-funds: adds free test funds to your own Test balance. Test keys only:
+   * nothing is charged and a Live balance never changes. A Live key gives a `PermissionError`
+   * (HTTP 403, return code `E1`).
+   */
+  addTestFunds(options?: RequestOptions): Promise<WithResponse<T.AddTestFundsResponse>> {
+    return this.core.request({ method: 'POST', path: '/balance/test-funds', options });
+  }
+}
+
 export class Events extends Resource {
   /** POST /events/preview: the category, fee and image framing, without publishing. */
   preview(
